@@ -1,0 +1,218 @@
+@font-face {
+  font-family: Overpass;
+  src: url("fonts/overpass.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --papel: #c9a544;
+  --alfombra: #5e421a;
+  --sombra: #17120a;
+  --tinta: #241a08;
+  --tubo: #fffbe0;
+  --apagada: #c3b78d;
+  --crema: #f6ebc4;
+  --lado: clamp(1.25rem, 4vw, 4rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; background: var(--sombra); }
+
+body {
+  margin: 0;
+  background: var(--sombra);
+  color: var(--crema);
+  font: 400 1.125rem/1.5 Overpass, "Segoe UI", sans-serif;
+}
+
+h1, h2, p { margin: 0; }
+h2 { font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; text-wrap: balance; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--tubo); outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+/* Portada: la pared con el título y las dos salidas */
+.portada {
+  position: relative;
+  min-height: 100vh;
+  min-height: min(100svh, 1200px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: var(--alfombra) url("imagenes/pasillo.jpg") center / cover;
+}
+
+#pasillo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
+.con-pasillo #pasillo { opacity: 1; }
+
+.portada h1 {
+  position: relative;
+  margin-top: min(26svh, 310px);
+  text-align: center;
+  color: var(--tinta);
+  font-weight: 900;
+  font-size: clamp(3.4rem, 13.5vw, 11rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+/* Con el pasillo encendido, el título está pintado en la pared */
+.con-pasillo .portada h1 { opacity: 0; }
+
+.zumbido {
+  position: absolute;
+  z-index: 1;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0.5rem 1rem 0.4rem;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(23 18 10 / 0.78);
+  color: var(--crema);
+  font: 600 0.95rem/1.2 Overpass, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.zumbido:hover { background: var(--sombra); }
+
+.salidas {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas: "celular entrada computador";
+  gap: clamp(1rem, 3vw, 3rem);
+  align-items: end;
+  padding: 0 var(--lado) max(2.25rem, env(safe-area-inset-bottom));
+}
+.entrada {
+  grid-area: entrada;
+  align-self: center;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(1.125rem, 1.5vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff6d6;
+  text-shadow: 0 1px 10px rgb(23 18 10 / 0.75);
+}
+#link-celular { grid-area: celular; }
+#link-computador { grid-area: computador; }
+
+/* Cada link es un panel de luz: encendido el que sirve en este equipo */
+.luz {
+  display: block;
+  padding: 1.35rem 1.4rem 1.15rem;
+  border: 5px solid #8d7f55;
+  border-radius: 3px;
+  background: var(--apagada);
+  color: var(--tinta);
+  text-decoration: none;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.luz strong { display: block; font-size: clamp(1.3rem, 1.9vw, 1.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; }
+.luz span { display: block; margin-top: 0.4rem; font-size: 1rem; font-weight: 500; line-height: 1.3; }
+.luz.encendida, .luz:hover, .luz:focus-visible { background: var(--tubo); box-shadow: 0 0 60px 6px rgb(255 244 190 / 0.45); }
+.luz:active { background: #efe5b4; }
+
+/* Al bajar, la mirada llega a la alfombra */
+.alfombra {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+  align-items: end;
+  padding: clamp(5rem, 12vw, 10rem) var(--lado);
+  background-color: var(--alfombra);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .07 0 0 0 0 .04 0 0 0 2.6 -.95'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23a)'/%3E%3C/svg%3E");
+}
+.alfombra h2 { font-size: clamp(2.6rem, 7vw, 6.5rem); color: #fff3c4; }
+.alfombra p { max-width: 34ch; font-size: clamp(1.125rem, 1.5vw, 1.35rem); padding-bottom: 0.5em; }
+
+/* App Store: la sala con la luz apagada */
+.apagado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: center;
+  padding: clamp(5rem, 11vw, 9rem) var(--lado);
+  background: var(--sombra);
+}
+.apagado h2 { font-size: clamp(2.1rem, 4.4vw, 4rem); }
+.apagado p { margin-top: 1.25rem; max-width: 42ch; font-size: clamp(1.125rem, 1.4vw, 1.3rem); }
+.apagado a { text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.apagado a:hover { color: var(--tubo); }
+
+.lampara {
+  aspect-ratio: 2 / 1;
+  display: grid;
+  place-items: center;
+  border: clamp(6px, 0.8vw, 12px) solid #332a17;
+  border-radius: 3px;
+  background: #292210;
+  color: #7d6d41;
+  font-weight: 800;
+  font-size: clamp(2rem, 4.4vw, 4rem);
+  letter-spacing: -0.02em;
+}
+.lampara.intento { animation: intento 2.6s linear 0.3s 1; }
+@keyframes intento {
+  0%, 100% { background: #292210; }
+  22% { background: #6d6036; }
+  40% { background: #332a15; }
+  66% { background: #8c7d4a; }
+}
+
+footer { padding: 1.5rem var(--lado) max(2rem, env(safe-area-inset-bottom)); background: var(--sombra); color: #b5a67a; font-size: 1rem; }
+
+/* Aviso cuando el link no aplica todavía */
+dialog {
+  width: min(27rem, calc(100vw - 2.5rem));
+  padding: 1.75rem;
+  border: 5px solid #8d7f55;
+  border-radius: 3px;
+  background: var(--tubo);
+  color: var(--tinta);
+}
+dialog::backdrop { background: rgb(23 18 10 / 0.72); }
+dialog h2 { font-size: 1.75rem; line-height: 1.1; }
+dialog p { margin-top: 0.75rem; overflow-wrap: anywhere; }
+dialog #aviso-estado:empty { display: none; }
+.aviso-botones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+.aviso-botones button {
+  min-height: 48px;
+  padding: 0.6rem 1.25rem 0.5rem;
+  border: 2px solid var(--tinta);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--tinta);
+  font: 700 1.05rem/1.2 Overpass, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.aviso-botones .principal { background: var(--tinta); color: var(--tubo); }
+.aviso-botones button:hover { background: #e9dfae; }
+.aviso-botones .principal:hover { background: #46351a; }
+dialog :focus-visible { outline-color: var(--tinta); outline-offset: 3px; }
+
+@media (max-width: 820px) {
+  .salidas {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "entrada" "celular" "computador";
+    gap: 0.75rem;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .entrada { margin-bottom: 0.5rem; }
+  .luz { padding: 1rem 1.1rem 0.8rem; }
+  .luz span { margin-top: 0.15rem; }
+  .alfombra, .apagado { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Pantallas bajas: la frase queda sobre la pared clara y necesita su propio fondo */
+@media (max-height: 640px) {
+  .entrada { justify-self: center; padding: 0.7rem 1rem 0.6rem; border-radius: 3px; background: rgb(23 18 10 / 0.8); font-size: 1.05rem; text-shadow: none; }
+}

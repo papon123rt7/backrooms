@@ -1,0 +1,11 @@
+Texturas fuente: ambientCG.com (CC0): Carpet011, OfficeCeiling001, Wallpaper001A
+disparo : freesound.org/s/163456  (Freesound - Pistol Shot by LeMudCrab)
+vacio : freesound.org/s/725402  (Freesound - A rifle being dry fired once by serøutōnin--deprivəd)
+zumbido : freesound.org/s/638895  (Freesound - Fluorescent lightbulb hum buzz (Extended) by Developer_Jake)
+screech : freesound.org/s/366168  (Freesound - Intense Jumpscare by Unaxete)
+dron : freesound.org/s/639997  (Freesound - Creepy drones 01.wav by ubik83)
+estatica : freesound.org/s/154674  (Freesound - TV_Light_Static.aif by crcavol)
+impacto : freesound.org/s/789388  (Freesound - Bullet impact ground (subsonic) SFX by modusmogulus)
+_pasos_fuente : freesound.org/s/459964  (Freesound - Footsteps on concrete by florianreichelt)
+
+Programas usados por la version web: three.js (licencia MIT, threejs.org) y PeerJS (licencia MIT, peerjs.com)

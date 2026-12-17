@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Backrooms: juego de terror online para celular y computador</title>
+  <meta name="description" content="Backrooms es un juego de terror que se juega en el navegador, en celular o en computador. Entra solo o crea una sala y juega con amigos por internet.">
+  <meta name="theme-color" content="#5e421a">
+  <link rel="canonical" href="https://papon123rt7.github.io/backrooms/">
+  <meta property="og:url" content="https://papon123rt7.github.io/backrooms/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Backrooms">
+  <meta property="og:description" content="Un juego hecho en Unity con mucho esfuerzo y paciencia. Juégalo en la web o en tu computador.">
+  <meta property="og:image" content="https://papon123rt7.github.io/backrooms/imagenes/pasillo.jpg">
+  <link rel="icon" href="imagenes/icono.svg" type="image/svg+xml">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Backrooms", "description": "Backrooms es un juego de terror que se juega en el navegador, en celular o en computador. Entra solo o crea una sala y juega con amigos por internet.", "inLanguage": "es", "genre": "Terror", "gamePlatform": ["Navegador web", "Celular", "Computador"], "playMode": ["SinglePlayer", "MultiPlayer"], "url": "https://papon123rt7.github.io/backrooms/", "image": "https://papon123rt7.github.io/backrooms/imagenes/pasillo.jpg"}</script>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main>
+    <section class="portada" id="portada">
+      <canvas id="pasillo" aria-hidden="true"></canvas>
+      <button class="zumbido" id="zumbido" type="button">Escuchar las luces</button>
+
+      <h1>Backrooms</h1>
+
+      <div class="salidas">
+        <p class="entrada">Un juego hecho en Unity con mucho esfuerzo y paciencia. Juégalo en la web o en tu computador.</p>
+        <a class="luz" id="link-celular" data-link="celular" href="#portada">
+          <strong>Jugar en el celular</strong>
+          <span data-nota>Se abre en la web</span>
+        </a>
+        <a class="luz" id="link-computador" data-link="computador" href="#portada">
+          <strong>Jugar en el computador</strong>
+          <span data-nota>Se abre si estás en un computador</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="alfombra">
+      <h2>Se hizo con mucho esfuerzo y paciencia.</h2>
+      <p>Backrooms se desarrolló en Unity, poco a poco. El juego ya está creado, y puedes jugarlo en la web o en un computador, solo o con amigos por internet.</p>
+    </section>
+
+    <section class="apagado">
+      <div class="lampara" id="lampara" aria-hidden="true"><span>App Store</span></div>
+      <div class="apagado-texto">
+        <h2>Todavía no está en App Store.</h2>
+        <p>Probablemente se pueda subir pronto. Mientras tanto, juégalo <a data-link="celular" href="#portada">en la web desde tu celular</a> o <a data-link="computador" href="#portada">en tu computador</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>El pasillo de esta página es un escenario de ambientación, no una captura del juego. <a href="jugar/creditos.txt">Créditos de sonidos y texturas del juego</a>.</p>
+  </footer>
+
+  <dialog id="aviso" aria-labelledby="aviso-titulo">
+    <h2 id="aviso-titulo"></h2>
+    <p id="aviso-texto"></p>
+    <div class="aviso-botones">
+      <button type="button" class="principal" id="aviso-accion"></button>
+      <button type="button" id="aviso-cerrar">Cerrar</button>
+    </div>
+    <p id="aviso-estado" role="status"></p>
+  </dialog>
+
+  <script src="enlaces.js"></script>
+  <script src="sitio.js"></script>
+  <script src="pasillo.js"></script>
+</body>
+</html>

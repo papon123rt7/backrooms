@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://papon123rt7.github.io/backrooms/sitemap.xml

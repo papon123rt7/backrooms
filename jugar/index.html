@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>Jugar Backrooms</title>
+<meta name="description" content="Backrooms es un juego de terror que se juega en el navegador, en celular o en computador. Entra solo o crea una sala y juega con amigos por internet.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Courier New", monospace; color: #e8e2c8; }
+  canvas { display: block; }
+  .capa { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .oculto { display: none !important; }
+  #menu { background: radial-gradient(ellipse at center, rgba(60,52,20,.55), rgba(0,0,0,.92)); z-index: 20; text-align: center; }
+  #menu h1 { font-size: 64px; letter-spacing: 14px; margin: 0 0 6px; color: #d9cf8f; text-shadow: 0 0 18px rgba(230,210,120,.35); }
+  #menu .sub { opacity: .7; margin-bottom: 30px; letter-spacing: 3px; }
+  #menu input { font: inherit; font-size: 20px; padding: 10px 14px; background: rgba(0,0,0,.6); color: #f2ecd0; border: 1px solid #8a7f4a; width: 260px; text-align: center; }
+  button { font: inherit; font-size: 20px; padding: 10px 34px; margin-top: 16px; background: #d9cf8f; color: #1a1606; border: 0; cursor: pointer; letter-spacing: 3px; }
+  button:hover { background: #fff3b0; }
+  #controles { margin-top: 26px; font-size: 14px; line-height: 1.7; opacity: .75; }
+  #estado { margin-top: 14px; font-size: 14px; opacity: .8; min-height: 18px; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #mira { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: rgba(255,255,255,.7); border-radius: 50%; }
+  #balas { position: absolute; right: 24px; bottom: 20px; font-size: 22px; letter-spacing: 4px; text-shadow: 0 0 4px #000; }
+  #lista { position: absolute; right: 20px; top: 16px; font-size: 14px; text-align: right; text-shadow: 0 0 4px #000; line-height: 1.5; }
+  #avisos { position: absolute; left: 20px; bottom: 20px; font-size: 15px; text-shadow: 0 0 4px #000; line-height: 1.6; }
+  #energia { position: absolute; left: 50%; bottom: 18px; width: 160px; height: 4px; margin-left: -80px; background: rgba(255,255,255,.12); }
+  #energia div { height: 100%; background: rgba(240,230,180,.7); width: 100%; }
+  #muerte { background: rgba(70,0,0,.82); z-index: 15; }
+  #muerte h2 { font-size: 72px; color: #ff3b2f; letter-spacing: 10px; margin: 0; }
+  #escape { background: #f4f2ea; color: #111; z-index: 15; }
+  #escape h2 { font-size: 64px; letter-spacing: 10px; margin: 0; }
+  #escape p { font-size: 26px; letter-spacing: 6px; }
+  #escape button { background: #111; color: #f4f2ea; }
+  /* modo VHS (tecla R) */
+  #vhs { position: fixed; inset: 0; pointer-events: none; z-index: 8; display: none; }
+  body.vhs #vhs { display: block; }
+  #vhs .rec { position: absolute; left: 34px; top: 26px; font-size: 26px; color: #fff; text-shadow: 2px 0 #f00, -2px 0 #0ff; }
+  #vhs .rec b { color: #ff2a2a; animation: parpadeo 1s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: 0 } }
+  #vhs .play { position: absolute; right: 34px; top: 26px; font-size: 26px; color: #fff; text-shadow: 2px 0 #f00, -2px 0 #0ff; }
+  #vhs .hora { position: absolute; left: 34px; bottom: 30px; font-size: 24px; color: #fff; text-shadow: 2px 0 #f00, -2px 0 #0ff; }
+  #vhs .marco { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(0,0,0,.85); }
+  /* celular */
+  #tactil { position: fixed; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #palanca { position: absolute; left: calc(96px + env(safe-area-inset-left)); top: calc(100% - 96px); width: 116px; height: 116px; margin: -58px; border-radius: 50%; border: 2px solid rgba(255,248,215,.28); background: rgba(0,0,0,.16); opacity: .6; }
+  #palanca.activa { opacity: 1; } #palanca.corre { border-color: #ffd84a; }
+  #palanca i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(255,248,215,.42); }
+  #tactil button { position: absolute; margin: 0; padding: 0; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,248,215,.4); background: rgba(0,0,0,.35); color: #fff6d5; display: grid; place-items: center; touch-action: none; }
+  #tactil button svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #tactil button:active, #tactil button.si { background: rgba(255,240,180,.55); color: #1a1606; }
+  #tactil #bFuego { right: calc(34px + env(safe-area-inset-right)); bottom: 62px; width: 84px; height: 84px; background: rgba(120,20,10,.45); }
+  #tactil #bFuego svg { width: 40px; height: 40px; }
+  #tactil #bLuz { right: calc(134px + env(safe-area-inset-right)); bottom: 44px; } #tactil #bRec { right: calc(128px + env(safe-area-inset-right)); bottom: 118px; }
+  #tactil #bPausa { left: calc(14px + env(safe-area-inset-left)); top: 12px; width: 44px; height: 44px; }
+  body.tactil .teclado, body:not(.tactil) .dedos { display: none; }
+  body.tactil #avisos { top: 66px; bottom: auto; font-size: 13px; } body.tactil #balas { font-size: 18px; right: calc(24px + env(safe-area-inset-right)); } body.tactil #lista { font-size: 12px; }
+  body.tactil #vhs .rec { left: 74px; } body.tactil #vhs .play { display: none; } body.tactil #vhs .hora { left: 50%; transform: translateX(-50%); bottom: 34px; font-size: 16px; white-space: nowrap; }
+  @media (max-height: 520px), (max-width: 620px) {
+    #menu h1 { font-size: 38px; letter-spacing: 7px; } #menu .sub { margin-bottom: 14px; font-size: 12px; } #menu input { padding: 8px; font-size: 18px; } button { padding: 8px 26px; margin-top: 10px; }
+    #controles { margin-top: 12px; font-size: 12px; padding: 0 16px; } #muerte h2, #escape h2 { font-size: 40px; letter-spacing: 5px; } #escape p { font-size: 18px; }
+  }
+  /* salas por internet */
+  #estado { padding: 0 20px; }
+  #amigos { display: flex; align-items: stretch; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  #amigos button { margin: 0; padding: 10px 18px; font-size: 16px; letter-spacing: 1px; background: transparent; color: #f2ecd0; border: 1px solid #d9cf8f; }
+  #amigos button:hover { background: #d9cf8f; color: #1a1606; }
+  #amigos .unir { display: flex; }
+  #menu #codigo { width: 8em; font-size: 16px; padding: 10px 8px; text-transform: uppercase; border-right: 0; }
+  #menu #codigo::placeholder { text-transform: none; color: #b9b08a; }
+  #amigos.espera { opacity: .5; pointer-events: none; }
+  #sala { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 21; display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 14px; background: rgba(0,0,0,.7); font-size: 15px; white-space: nowrap; }
+  #sala b { letter-spacing: 3px; color: #fff3b0; }
+  #sala button { margin: 0; padding: 10px 12px; font-size: 13px; letter-spacing: 1px; }
+  @media (max-height: 520px), (max-width: 620px) { #amigos { margin-top: 10px; } #estado { margin-top: 8px; } }
+  @media (max-height: 520px) { #menu h1 { font-size: 30px; } #menu .sub { margin-bottom: 8px; } #controles { margin-top: 6px; line-height: 1.4; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<div id="hud" class="oculto">
+  <div id="mira"></div>
+  <div id="balas"></div>
+  <div id="lista"></div>
+  <div id="avisos"></div>
+  <div id="energia"><div></div></div>
+</div>
+<div id="vhs"><div class="marco"></div>
+  <div class="rec"><b>●</b> REC</div><div class="play">PLAY ▶</div><div class="hora" id="vhsHora"></div></div>
+
+<div id="tactil" class="oculto">
+  <div id="palanca"><i></i></div>
+  <button id="bPausa" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button id="bRec" aria-label="Grabar en VHS"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 11l6-3v8l-6-3z"/></svg></button>
+  <button id="bLuz" aria-label="Linterna"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM12 13v2"/></svg></button>
+  <button id="bFuego" aria-label="Disparar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button>
+</div>
+<div id="menu" class="capa">
+  <h1>BACKROOMS</h1>
+  <div class="sub">SOLO O CON AMIGOS POR INTERNET</div>
+  <input id="nombre" maxlength="16" placeholder="Tu nombre">
+  <button id="jugar">JUGAR</button>
+  <div id="amigos">
+    <button id="crear-sala" type="button">CREAR SALA</button>
+    <div class="unir"><input id="codigo" maxlength="5" placeholder="Código" aria-label="Código de la sala" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="entrar-sala" type="button">ENTRAR</button></div>
+  </div>
+  <div id="estado"></div>
+  <div id="controles">
+    <div class="dedos">Pulgar izquierdo: caminar (empuja hasta el fondo para correr)<br>Pulgar derecho: mirar · Mejor con el celular acostado<br></div>
+    <div class="teclado">WASD moverse · Shift correr · Ratón mirar<br>
+    Clic disparar (5 balas) · F linterna · R grabar (VHS) · Esc pausa</div>
+    Busca las cintas azules para escapar. No hagas ruido.
+  </div>
+</div>
+<div id="sala" class="oculto"><span>Sala <b id="sala-codigo"></b></span><button id="sala-copiar" type="button">COPIAR</button></div>
+<div id="muerte" class="capa oculto"><h2>TE ATRAPÓ</h2><button id="reaparecer">VOLVER A ENTRAR</button></div>
+<div id="escape" class="capa oculto"><h2>ESCAPASTE</h2><p>Continuará...</p><button id="volver">VOLVER A LOS BACKROOMS</button></div>
+<script src="./conexion.js"></script>
+<script type="module" src="./juego.js"></script>
+</body>
+</html>
