@@ -118,6 +118,14 @@
     else audio.resume();
   });
 
+  // Cuando se corta la luz, el zumbido también se calla un instante
+  window.addEventListener("corte-de-luz", function (e) {
+    if (!audio || !prendido) return;
+    volumen.gain.cancelScheduledValues(audio.currentTime);
+    volumen.gain.setValueAtTime(0, audio.currentTime);
+    volumen.gain.setTargetAtTime(0.07, audio.currentTime + e.detail, 0.02);
+  });
+
   /* La lámpara de App Store intenta encender una vez y se queda apagada */
   var lampara = document.getElementById("lampara");
   if ("IntersectionObserver" in window) {

@@ -7,20 +7,24 @@ export const P = new URLSearchParams(location.search);
 export const TACTIL = P.has('tactil') || matchMedia('(hover: none) and (pointer: coarse)').matches;
 export const ALTO = 2.9;
 
-export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NoToneMapping;
+export const renderer = new THREE.WebGLRenderer({ antialias: TACTIL, powerPreference: 'high-performance' });
+// en el teléfono se dibuja directo a la pantalla (sin posproceso), con la misma curva de color metida en los materiales
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+  'vec3 CustomToneMapping( vec3 x ) { x *= 0.85; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }');
+renderer.toneMapping = THREE.CustomToneMapping;
 document.body.prepend(renderer.domElement);
 export const escena = new THREE.Scene();
 escena.background = new THREE.Color(0x0b0904);
-escena.fog = new THREE.Fog(0x2a2410, 9, 47);
+escena.fog = new THREE.Fog(0x2a2410, TACTIL ? 6 : 9, TACTIL ? 32 : 47);
 export const camara = new THREE.PerspectiveCamera(72, 1, 0.04, 90);
 escena.add(camara);
 // la luz de las lámparas viene horneada en los vértices; este ambiente solo la multiplica (PI = albedo puro)
-escena.add(new THREE.AmbientLight(0xffffff, Math.PI));
+export const ambiente = new THREE.AmbientLight(0xffffff, Math.PI);
+escena.add(ambiente);
 
 const tl = new THREE.TextureLoader();
 export function tex(r, color) {
-  const t = tl.load(r); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = tl.load(r); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TACTIL ? 4 : 8;
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -64,19 +68,22 @@ export function horneable(mat, { relieve = 1.2, espec = 0.1, brillo = 24, movil 
           vec3 hn = uHorneado;
         #endif
         vec3 oL = vPM - (floor(vPM / 3.0) * 3.0 + 1.5);
-        vec3 Lw = vec3(-sin(oL.x * 2.0944), max(${ALTO.toFixed(1)} - vPM.y, 0.35) * 1.1, -sin(oL.z * 2.0944));
+        vec3 Lw = vec3(-sin(oL.x * 2.0944), max(${ALTO.toFixed(1)} - (vPM.y - floor(vPM.y / 3.3) * 3.3), 0.35) * 1.1, -sin(oL.z * 2.0944));
         vec3 Lv = normalize((viewMatrix * vec4(Lw, 0.0)).xyz);
         vec3 Hv = normalize(Lv + normalize(vViewPosition));
         ${movil
     ? 'float rel = 0.22 + 1.25 * pow(dot(normal, Lv) * 0.5 + 0.5, 1.6);'
     : `float rel = clamp(1.0 + ${relieve.toFixed(2)} * (dot(normal, Lv) - dot(nonPerturbedNormal, Lv)), 0.25, 2.0);`}
         reflectedLight.indirectDiffuse *= hn * rel;
-        reflectedLight.indirectSpecular = hn * pow(max(dot(normal, Hv), 0.0), ${brillo.toFixed(1)}) * ${espec.toFixed(3)} * vec3(1.0, 0.96, 0.86);`);
+        reflectedLight.${TACTIL ? 'indirectDiffuse +' : 'indirectSpecular '}= hn * pow(max(dot(normal, Hv), 0.0), ${brillo.toFixed(1)}) * ${espec.toFixed(3)} * vec3(1.0, 0.96, 0.86);`);
   };
   mat.customProgramCacheKey = () => [relieve, espec, brillo, movil].join();
   return mat;
 }
-const std = (o, h) => horneable(new THREE.MeshStandardMaterial(o), h);
+export const std = (o, h) => {
+  if (!TACTIL) return horneable(new THREE.MeshStandardMaterial(o), h);
+  const { roughness, metalness, ...r } = o; return horneable(new THREE.MeshLambertMaterial(r), h);      // mucho más barato por pixel
+};
 
 function texturaPanel() {            // difusor prismático con marco de aluminio
   const c = document.createElement('canvas'); c.width = 256; c.height = 512;
@@ -98,6 +105,7 @@ export const MAT = {
   zocalo: std({ color: 0xb3a988, vertexColors: true, roughness: 0.5 }, { relieve: 0, espec: 0.14, brillo: 40 }),
   panelOn: new THREE.MeshBasicMaterial({ map: tPanel, color: new THREE.Color(4.2, 4.0, 3.5), fog: false }),
   panelOff: std({ map: tPanel, color: 0x8a877c, vertexColors: true, roughness: 0.5 }, { relieve: 0, espec: 0.05 }),
+  hormigon: std({ color: 0x8d877a, vertexColors: true, roughness: 1 }, { relieve: 0, espec: 0 }),
   vacio: new THREE.MeshBasicMaterial({ color: 0x000000 }),
   cinta: std({ map: tex('tex/cinta_color.png', 1), normalMap: null, color: 0x6fa0ff, roughness: 0.45, emissive: 0x0a2a80, emissiveIntensity: 0.35, vertexColors: true }, { relieve: 0, espec: 0.12, brillo: 30 }),
 };
@@ -114,25 +122,44 @@ export function sombra(tam) {
 
 // ---------------------------------------------------------------- modelos
 const gl = new GLTFLoader();
-const cargar = n => gl.loadAsync(`glb/${n}.glb`);
+const cargar = n => gl.loadAsync(`glb/${n}.glb`), L = TACTIL ? '_l' : '';      // _l: versión liviana
 const primeraMalla = g => { let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh && !m) m = o; }); return m.geometry.applyMatrix4(m.matrixWorld); };
 
 export const MUEBLES = ['metal_office_desk', 'SchoolChair_01', 'drawer_cabinet', 'Shelf_01', 'Sofa_01', 'ArmChair_01'];
 export const muebles = [];
 export const mueblesListos = Promise.all(MUEBLES.map(async (n, k) => {
-  const geo = primeraMalla(await cargar(n));
+  const geo = primeraMalla(await cargar(n + L));
   muebles[k] = { geo, mat: std({ map: normalGltf(tex(`tex/${n}_color.jpg`, 1)), normalMap: normalGltf(tex(`tex/${n}_normal.jpg`)), roughness: 0.7 }, { movil: true, espec: 0.12, brillo: 28 }) };
 }));
 
-export const pistolaLista = cargar('pistola').then(g => {
+export const pistolaLista = cargar('pistola' + L).then(g => {
   const geo = primeraMalla(g); geo.rotateY(Math.PI / 2);      // el cañón queda hacia -z
   const mat = std({ map: normalGltf(tex('tex/pistola_color.jpg', 1)), normalMap: normalGltf(tex('tex/pistola_normal.jpg')), color: 0x6a6a70, roughness: 0.4, metalness: 0.15 }, { movil: true, espec: 0.5, brillo: 45 });
   return { geo, mat };
 });
 
+// cosas para recoger: agua de almendras y caja de balas
+function rotulo(w, h, pinta) { const c = document.createElement('canvas'); c.width = w; c.height = h; pinta(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const perfil = [[0, 0], [0.036, 0], [0.04, 0.006], [0.04, 0.15], [0.034, 0.175], [0.017, 0.2], [0.015, 0.225]].map(p => new THREE.Vector2(...p));
+const gBotella = new THREE.LatheGeometry(perfil, 24), gTapa = new THREE.CylinderGeometry(0.018, 0.018, 0.022, 20).translate(0, 0.232, 0), gEtiq = new THREE.CylinderGeometry(0.0408, 0.0408, 0.085, 28, 1, true).translate(0, 0.085, 0);
+const gCaja = new THREE.BoxGeometry(0.15, 0.075, 0.1).translate(0, 0.0375, 0);
+let tEtiq, tCaja;
+export function crearCosa(tipo) {
+  const o = new THREE.Group(), mats = [], m = (p, e) => { const x = std(p, { movil: true, ...e }); mats.push(x); return x; };
+  if (tipo === 0) {
+    tEtiq ??= rotulo(512, 160, (c, w, h) => { c.fillStyle = '#efe3c2'; c.fillRect(0, 0, w, h); c.fillStyle = '#7b4a22'; c.fillRect(0, 0, w, 14); c.fillRect(0, h - 14, w, 14); c.font = 'bold 40px Georgia'; c.textAlign = 'center'; for (const x of [w / 4, w * 3 / 4]) { c.fillText('AGUA DE', x, 68); c.fillText('ALMENDRAS', x, 116); } });
+    o.add(new THREE.Mesh(gBotella, m({ color: 0xd9cfae, roughness: 0.15 }, { espec: 0.9, brillo: 70 })), new THREE.Mesh(gTapa, m({ color: 0xeeeeee, roughness: 0.5 }, { espec: 0.2 })), new THREE.Mesh(gEtiq, m({ map: tEtiq, roughness: 0.7 }, { espec: 0.06 })));
+  } else {
+    tCaja ??= rotulo(256, 170, (c, w, h) => { c.fillStyle = '#5a2018'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8b45a'; c.fillRect(0, 22, w, 8); c.fillRect(0, h - 30, w, 8); c.font = 'bold 58px Arial'; c.textAlign = 'center'; c.fillText('9 mm', w / 2, 92); c.font = '20px Arial'; c.fillText('2 CARTUCHOS', w / 2, 124); });
+    o.add(new THREE.Mesh(gCaja, m({ map: tCaja, roughness: 0.75 }, { espec: 0.08 })));
+  }
+  o.add(sombra(tipo ? 0.3 : 0.18));
+  return { o, mats };
+}
+
 // persona MakeHuman con huesos
 let hombre = null;
-export const hombreListo = cargar('hombre').then(g => { hombre = g.scene; });
+export const hombreListo = cargar('hombre' + L).then(g => { hombre = g.scene; });
 const texH = {};
 const th = (n, c) => texH[n] ??= normalGltf(tex(`tex/${n}`, c));
 export function crearPersona(color) {
@@ -157,10 +184,11 @@ export function crearPersona(color) {
   const r0 = new Map(Object.values(H).map(b => [b, b.quaternion.clone()]));
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qR = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
   // gira un hueso alrededor de los ejes del cuerpo: adelante > 0 lleva la punta hacia el frente; afuera > 0 la separa hacia +x
-  const girar = (n, adelante, afuera = 0) => {
+  const Y = new THREE.Vector3(0, 1, 0), q3 = new THREE.Quaternion();
+  const girar = (n, adelante, afuera = 0, giro = 0) => {
     const b = H[n]; if (!b) return;
     b.parent.getWorldQuaternion(q1); raiz.getWorldQuaternion(q2); q1.premultiply(q2.invert());    // padre en el espacio del cuerpo
-    qR.setFromAxisAngle(X, -adelante).multiply(q2.setFromAxisAngle(Z, afuera));
+    qR.setFromAxisAngle(X, -adelante).multiply(q2.setFromAxisAngle(Z, afuera)).multiply(q3.setFromAxisAngle(Y, giro));
     b.quaternion.copy(q1).invert().multiply(qR).multiply(q1).multiply(r0.get(b));
   };
   return { raiz, mats, girar, H };
@@ -175,13 +203,13 @@ export function crearMonstruoMalla(tipo) {
   texMon[tipo] ??= normalGltf(tex(`tex/${MONSTRUOS[tipo][0]}.jpg`, 1));
   const mat = std({ map: texMon[tipo], color: new THREE.Color(1.9, 1.75, 1.6), roughness: 0.6 }, { movil: true, espec: 0.07, brillo: 12 });
   mat.userData.u.uMov.value.z = MONSTRUOS[tipo][1];
-  const m = new THREE.Mesh(geoMon[tipo], mat); m.frustumCulled = false; return m;
+  const m = new THREE.Mesh(geoMon[tipo], mat); geoMon[tipo].computeBoundingSphere(); return m;
 }
 
 // ---------------------------------------------------------------- posproceso: HDR + resplandor + película
-const media = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+export const media = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
 const op = { type: media ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-const rtE = new THREE.WebGLRenderTarget(4, 4, { ...op, depthBuffer: true, samples: 4 });
+const rtE = new THREE.WebGLRenderTarget(4, 4, { ...op, depthBuffer: true, samples: TACTIL ? 0 : 4 });
 const rt4a = new THREE.WebGLRenderTarget(4, 4, op), rt4b = rt4a.clone(), rt16a = rt4a.clone(), rt16b = rt4a.clone();
 const camP = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), escP = new THREE.Scene();
 const pant = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); pant.frustumCulled = false; escP.add(pant);
@@ -228,12 +256,13 @@ const mFinal = sh({ t: { value: null }, b1: { value: null }, b2: { value: null }
   }`);
 
 const DPR = Math.min(devicePixelRatio || 1, TACTIL ? 2 : 1.75);
-export const calidad = { escala: TACTIL ? Math.min(DPR, 1.5) : DPR, tope: DPR, fps: 60 };
+// nivel 0: directo a la pantalla · 1: con posproceso. El teléfono parte en 0 y solo sube si le sobra
+export const calidad = { nivel: TACTIL ? 0 : 1, escala: TACTIL ? Math.min(DPR, 1.3) : DPR, tope: TACTIL ? Math.min(DPR, 1.6) : DPR, fps: 60 };
 export function tamano() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(calidad.escala); renderer.setSize(w, h);
   const W = Math.max(4, Math.floor(w * calidad.escala)), H = Math.max(4, Math.floor(h * calidad.escala)), f = (n, k) => Math.max(2, Math.floor(n / k));
-  rtE.setSize(W, H); rt4a.setSize(f(W, 4), f(H, 4)); rt4b.setSize(f(W, 4), f(H, 4)); rt16a.setSize(f(W, 14), f(H, 14)); rt16b.setSize(f(W, 14), f(H, 14));
+  if (calidad.nivel) rtE.setSize(W, H); rt4a.setSize(f(W, 4), f(H, 4)); rt4b.setSize(f(W, 4), f(H, 4)); rt16a.setSize(f(W, 14), f(H, 14)); rt16b.setSize(f(W, 14), f(H, 14));
   camara.aspect = w / h; camara.fov = w < h ? 86 : 72; camara.updateProjectionMatrix();
 }
 addEventListener('resize', tamano);
@@ -241,7 +270,8 @@ tamano();
 
 const pasar = (mat, destino) => { pant.material = mat; renderer.setRenderTarget(destino); renderer.render(escP, camP); };
 export function dibujar(vhs, susto = 0) {
-  renderer.setRenderTarget(rtE); renderer.render(escena, camara);
+  if (!calidad.nivel) { renderer.setRenderTarget(null); renderer.render(escena, camara); calidad.tris = renderer.info.render.triangles; calidad.dibujos = renderer.info.render.calls; return; }
+  renderer.setRenderTarget(rtE); renderer.render(escena, camara); calidad.tris = renderer.info.render.triangles; calidad.dibujos = renderer.info.render.calls;
   mBrillo.uniforms.t.value = rtE.texture; mBrillo.uniforms.px.value.set(1 / rtE.width, 1 / rtE.height); pasar(mBrillo, rt4a);
   const bor = (de, a, x, y) => { mBorroso.uniforms.t.value = de.texture; mBorroso.uniforms.d.value.set(x / a.width, y / a.height); pasar(mBorroso, a); };
   bor(rt4a, rt4b, 1, 0); bor(rt4b, rt4a, 0, 1);
@@ -250,14 +280,22 @@ export function dibujar(vhs, susto = 0) {
   u.tiempo.value = performance.now() / 1000 % 100; u.vhs.value = vhs ? 1 : 0; u.asp.value = camara.aspect; u.susto.value = susto;
   pasar(mFinal, null);
 }
-// sube o baja la resolución interna según lo que aguante el aparato
-let cuadros = 0, t0 = performance.now(), buenos = 0, espera = 4;      // las primeras mediciones incluyen la carga
+// sube o baja la calidad según lo que aguante el aparato
+let cuadros = 0, t0 = performance.now(), buenos = 0, espera = 3, techoN = 1;
+function nivel(n) { calidad.nivel = n; document.body.classList.toggle('directo', !n); buenos = 0; espera = 2; tamano(); }
 export function adaptar() {
-  cuadros++; const t = performance.now(); if (t - t0 < 1500) return;
+  cuadros++; const t = performance.now(); if (t - t0 < 900) return;
   const real = cuadros * 1000 / (t - t0); cuadros = 0; t0 = t;
-  if (document.hidden || real < 2) return;
-  calidad.fps = real; if (espera > 0) { espera--; return; }
-  if (real < 34 && calidad.escala > 0.7) { calidad.escala = Math.max(0.7, calidad.escala * 0.85); calidad.tope = Math.max(0.7, calidad.escala * 1.08); buenos = 0; tamano(); }
-  else if (real > 55 && calidad.escala < calidad.tope - 0.01) { if (++buenos >= 3) { buenos = 0; calidad.escala = Math.min(calidad.tope, calidad.escala * 1.12); tamano(); } }
-  else buenos = 0;
+  if (document.hidden || real < 1) return;
+  calidad.fps = Math.round(real); if (espera > 0) { espera--; return; }
+  const min = calidad.nivel ? 0.8 : 0.6;
+  if (real < 42) {
+    buenos = 0;
+    if (TACTIL && calidad.nivel) { techoN = 0; nivel(0); return; }
+    if (calidad.escala > min) { calidad.escala = Math.max(min, calidad.escala * (real < 25 ? 0.7 : 0.85)); calidad.tope = Math.max(min, calidad.escala * 1.05); espera = 1; tamano(); } else if (calidad.nivel) nivel(0);
+  } else if (real > 56) {
+    if (++buenos < (calidad.escala < calidad.tope - 0.01 ? 4 : 10)) return; buenos = 0;
+    if (calidad.escala < calidad.tope - 0.01) { calidad.escala = Math.min(calidad.tope, calidad.escala * 1.12); tamano(); } else if (!calidad.nivel && techoN) nivel(1);
+  } else buenos = 0;
 }
+document.body.classList.toggle('directo', !calidad.nivel);

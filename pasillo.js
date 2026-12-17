@@ -7,6 +7,10 @@
   if (!canvas || !portada) return;
 
   var quieto = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Con las animaciones apagadas en el equipo, el pasillo queda quieto salvo que la persona lo encienda
+  var boton = document.getElementById("animar"), permitido = false;
+  try { permitido = localStorage.getItem("animar") === "si"; } catch (e) { /* sin memoria */ }
+  function calma() { return quieto.matches && !permitido; }
   var gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
   if (!gl) return; // sin 3D queda la imagen fija de fondo y el título normal
 
@@ -17,7 +21,7 @@
   var FRAG = [
     "precision highp float;",
     "uniform vec2 uRes; uniform vec3 uCam; uniform vec2 uGiro; uniform float uFoco, uHorizonte, uT, uAncho, uGrano;",
-    "uniform sampler2D uMapa, uTitulo;",
+    "uniform sampler2D uMapa, uTitulo, uMonstruo; uniform vec3 uMon; uniform float uLuz;",
     "const float C=1.2, N=32., H=2.7;",
     "const vec2 LP=vec2(3.6,3.6); const vec2 LO=vec2(0.,-1.5); const vec2 LM=vec2(.6,.3);",
 
@@ -101,7 +105,13 @@
     "    if(r.x<LM.x&&r.y<LM.y&&e>0.){ float b=smoothstep(0.,.035,min(LM.x-r.x,LM.y-r.y));",
     "      float tubo=.82+.18*cos(r.y/LM.y*9.4); col=mix(vec3(.10,.09,.06),vec3(1.5,1.42,1.12)*e*tubo+vec3(.05),b); }",
     "  }",
-    "  col=mix(col,vec3(.030,.025,.010),1.-exp(-d*d*.0045));",
+    // El monstruo es una figura plana de 1,2 x 2,7 m que mira a la cámara
+    "  if(uMon.y>.5){ if(rd.y<0.&&d==tp){ vec2 e=(p.xz-vec2(uMon.x,uMon.z))/vec2(.55,.35); col*=1.-.65*exp(-dot(e,e)); }",
+    "    float tz=(uMon.z-ro.z)/rd.z; vec3 q=ro+rd*tz; vec2 w=vec2((q.x-uMon.x)/1.2+.5,q.y/2.7);",
+    "    if(tz>0.&&tz<d&&w.x>0.&&w.x<1.&&w.y>0.&&w.y<1.){ vec4 b=texture2D(uMonstruo,w);",
+    "      vec3 lm=b.rgb*b.rgb*(luz(q,vec3(0.,0.,-1.),px)*.75+luz(q,vec3(0.,1.,0.),px)*.2); col=mix(col,lm,b.a); d=mix(d,tz,b.a); } }",
+    "  col*=uLuz;",
+    "  col=mix(col,vec3(.030,.025,.010)*uLuz,1.-exp(-d*d*.0045));",
     "  vec2 vv=px/uRes-.5; col*=1.-.55*dot(vv,vv);",
     "  col*=2.5; col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14); col=pow(clamp(col,0.,1.),vec3(1./2.2));",
     "  col+=(h1(px+fract(uT*uGrano)*37.)-.5)*.035;",
@@ -134,7 +144,7 @@
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
   var U = {};
-  ["uRes", "uCam", "uGiro", "uFoco", "uHorizonte", "uT", "uAncho", "uGrano", "uMapa", "uTitulo"].forEach(function (n) {
+  ["uRes", "uCam", "uGiro", "uFoco", "uHorizonte", "uT", "uAncho", "uGrano", "uMapa", "uTitulo", "uMonstruo", "uMon", "uLuz"].forEach(function (n) {
     U[n] = gl.getUniformLocation(prog, n);
   });
 
@@ -180,6 +190,9 @@
   textura(1);
   gl.uniform1i(U.uMapa, 0);
   gl.uniform1i(U.uTitulo, 1);
+  textura(2);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gl.uniform1i(U.uMonstruo, 2);
 
   function pintarTitulo() {
     var c = document.createElement("canvas");
@@ -205,6 +218,50 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
+  /* El susto: corte de luz, aparece el monstruo, otro corte y ya no está.
+     Son solo dos parpadeos por vez, y nunca ocurre si la persona pidió menos movimiento. */
+  var CORTE = 0.085, PRESENTE = 0.75;
+  var monstruoListo = false, susto = null, proximo = 0;
+  var fijo = (/[?&]susto=(corte|monstruo)/.exec(location.search) || [])[1]; // para revisar cada momento
+  (function () {
+    var img = new Image();
+    img.onload = function () {
+      try {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        monstruoListo = true;
+      } catch (e) { /* abierta como archivo suelto: la página sigue sin susto */ }
+    };
+    img.src = "imagenes/monstruo.png";
+  })();
+  function cortar() {
+    window.dispatchEvent(new CustomEvent("corte-de-luz", { detail: CORTE }));
+  }
+  // Devuelve cuánta luz hay y si el monstruo está
+  function momento(t) {
+    if (!monstruoListo || calma()) return [1, 0];
+    if (fijo) return fijo === "corte" ? [0.015, 0] : [1, 1];
+    if (!proximo) proximo = t + 5 + Math.random() * 4;
+    if (!susto && t >= proximo) {
+      if (window.scrollY > alto * 0.4) { proximo = t + 4; return [1, 0]; }
+      susto = { t: t, lado: Math.random() < 0.5 ? -1 : 1, segundo: false };
+      cortar();
+    }
+    if (!susto) return [1, 0];
+    var dt = t - susto.t;
+    if (dt < CORTE) return [0.015, 0];
+    if (dt < CORTE + PRESENTE) return [0.88, 1];
+    if (!susto.segundo) { susto.segundo = true; susto.fin = t; cortar(); }
+    if (t - susto.fin < CORTE) return [0.015, 0];
+    susto = null;
+    proximo = t + 12 + Math.random() * 14;
+    return [1, 0];
+  }
+
   var escala = 0.6, ancho = 0, alto = 0;
   function medir() {
     var r = canvas.getBoundingClientRect();
@@ -227,7 +284,7 @@
     var cabe = dist * asp / foco - 0.36;
     var scroll = Math.max(0, Math.min(1, window.scrollY / alto));
     avance += (scroll - avance) * 0.15;
-    var m = quieto.matches ? 0 : 1;
+    var m = calma() ? 0 : 1;
     if (!m) avance = 0;
     var x = Math.sin(t * 0.31) * 0.05 * m, y = 1.55 + Math.sin(t * 0.53) * 0.018 * m;
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -239,6 +296,12 @@
     gl.uniform1f(U.uT, m ? t : 2);
     gl.uniform1f(U.uGrano, m);
     gl.uniform1f(U.uAncho, Math.min(anchoTitulo, cabe));
+    var mo = momento(t), ladoM = susto ? susto.lado : 1;
+    // En pantallas anchas se asoma por una salida; en el celular, delante de la pared
+    var medio = (dist + 0.6) * asp / (2 * foco), mx = 3.15, mz = 0.6;
+    if (medio < 3.1) { mz = -1.1; mx = (dist - 1.1) * asp / (2 * foco) * 0.55; }
+    gl.uniform3f(U.uMon, mx * ladoM, mo[1], mz);
+    gl.uniform1f(U.uLuz, mo[0]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -260,7 +323,7 @@
   }
 
   function cuadro(ahora) {
-    if (!visible || document.hidden || quieto.matches) { pidiendo = false; return; }
+    if (!visible || document.hidden || calma()) { pidiendo = false; return; }
     requestAnimationFrame(cuadro);
     var dt = ahora - ultimo;
     if (dt < 30) return; // unos 30 cuadros por segundo, como una cámara casera
@@ -271,8 +334,21 @@
     ajustar(dt);
   }
 
+  function pintarBoton() {
+    boton.hidden = !quieto.matches;
+    boton.textContent = permitido ? "Parar animación" : "Ver animación";
+  }
+  boton.addEventListener("click", function () {
+    permitido = !permitido;
+    try { localStorage.setItem("animar", permitido ? "si" : "no"); } catch (e) { /* sin memoria */ }
+    susto = null;
+    proximo = 0;
+    pintarBoton();
+    arrancar();
+  });
+
   function arrancar() {
-    if (quieto.matches) { escala = 1; medir(); dibujar(2); return; }
+    if (calma()) { escala = 1; medir(); dibujar(2); return; }
     if (!pidiendo && visible) { pidiendo = true; requestAnimationFrame(cuadro); }
   }
 
@@ -283,6 +359,7 @@
     if (gl.getError() !== gl.NO_ERROR) return;
     listo = true;
     document.documentElement.classList.add("con-pasillo");
+    pintarBoton();
     arrancar();
   }
   var tiempo = new Promise(function (r) { setTimeout(r, 2500); });
@@ -294,10 +371,10 @@
   window.addEventListener("resize", function () {
     if (!listo) return;
     medir();
-    if (quieto.matches) dibujar(2);
+    if (calma()) dibujar(2);
   });
   document.addEventListener("visibilitychange", function () { if (listo) arrancar(); });
-  if (quieto.addEventListener) quieto.addEventListener("change", function () { if (listo) arrancar(); });
+  if (quieto.addEventListener) quieto.addEventListener("change", function () { if (listo) { pintarBoton(); arrancar(); } });
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(function (e) {
       visible = e[e.length - 1].isIntersecting;

@@ -18,20 +18,21 @@
     this.jugadores = new Map();
     this.sig = 1;
     this.semilla = 1 + Math.floor(Math.random() * 2e9);
+    this.tomados = new Set(); // cosas ya recogidas por alguien
   }
   Sala.prototype.entrar = function (entregar) {
     var id = this.sig++;
     this.jugadores.set(id, { entregar: entregar, nombre: "Jugador " + id, color: COLORES[(id - 1) % COLORES.length], listo: false, oculto: false });
     return id;
   };
-  // El más antiguo con la pantalla prendida mueve a los monstruos
+  // Mueve a los monstruos el más antiguo con la pantalla prendida; mejor un PC que un teléfono
   Sala.prototype.anfitrion = function () {
-    var primero = null, activo = null;
+    var mejor = null, nota = Infinity;
     this.jugadores.forEach(function (j, id) {
-      if (primero === null) primero = id;
-      if (activo === null && j.listo && !j.oculto) activo = id;
+      var n = (j.listo && !j.oculto ? 0 : 2e9) + (j.movil ? 1e9 : 0) + id;
+      if (n < nota) { nota = n; mejor = id; }
     });
-    return activo === null ? primero : activo;
+    return mejor;
   };
   Sala.prototype.enviar = function (id, m) {
     var j = this.jugadores.get(id);
@@ -43,19 +44,28 @@
   Sala.prototype.recibir = function (id, m) {
     var yo = this.jugadores.get(id);
     if (!yo || !m || typeof m !== "object") return;
+    var antes = this.anfitrion();
     if (m.t === "unir") {
       yo.nombre = String(m.nombre || yo.nombre).slice(0, 16);
       yo.listo = true;
+      yo.movil = !!m.movil;
       var otros = [];
       this.jugadores.forEach(function (j, k) { if (k !== id && j.listo) otros.push({ id: k, nombre: j.nombre, color: j.color }); });
-      this.enviar(id, { t: "hola", id: id, semilla: this.semilla, anfitrion: this.anfitrion(), color: yo.color, otros: otros });
+      this.enviar(id, { t: "hola", id: id, semilla: this.semilla, anfitrion: this.anfitrion(), color: yo.color, otros: otros, tomados: Array.from(this.tomados) });
       this.aTodos({ t: "entra", id: id, nombre: yo.nombre, color: yo.color }, id);
+      if (this.anfitrion() !== antes) this.aTodos({ t: "anfitrion", id: this.anfitrion() });
       return;
     }
     if (m.t === "oculto") {
-      var antes = this.anfitrion();
       yo.oculto = !!m.v;
       if (this.anfitrion() !== antes) this.aTodos({ t: "anfitrion", id: this.anfitrion() });
+      return;
+    }
+    if (m.t === "toma") { // el primero que llega se la queda
+      var cosa = String(m.k).slice(0, 40);
+      if (this.tomados.has(cosa) || this.tomados.size >= 20000) return;
+      this.tomados.add(cosa);
+      this.aTodos({ t: "toma", k: cosa, de: id });
       return;
     }
     m.de = id;
@@ -102,7 +112,7 @@
     if (enlace) { if (enlace.open) enlace.send(texto); return; }
     if (this.suelto) {
       var m = JSON.parse(texto);
-      if (m.a === this.id || m.alAnfitrion) { m.de = this.id; this.llega(JSON.stringify(m)); }
+      if (m.a === this.id || m.alAnfitrion || m.t === "toma") { m.de = this.id; this.llega(JSON.stringify(m)); }
       return;
     }
     sala.recibir(this.local, JSON.parse(texto));

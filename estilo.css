@@ -61,11 +61,15 @@ a { color: inherit; }
 /* Con el pasillo encendido, el título está pintado en la pared */
 .con-pasillo .portada h1 { opacity: 0; }
 
-.zumbido {
+.controles {
   position: absolute;
   z-index: 1;
   top: max(1rem, env(safe-area-inset-top));
   right: max(1rem, env(safe-area-inset-right));
+  display: flex;
+  gap: 0.5rem;
+}
+.controles button {
   min-height: 44px;
   padding: 0.5rem 1rem 0.4rem;
   border: 0;
@@ -75,7 +79,7 @@ a { color: inherit; }
   font: 600 0.95rem/1.2 Overpass, "Segoe UI", sans-serif;
   cursor: pointer;
 }
-.zumbido:hover { background: var(--sombra); }
+.controles button:hover { background: var(--sombra); }
 
 .salidas {
   position: relative;
@@ -204,6 +208,7 @@ dialog :focus-visible { outline-color: var(--tinta); outline-offset: 3px; }
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
   .entrada { margin-bottom: 0.5rem; }
+  .controles { flex-direction: column; align-items: flex-end; }
   .luz { padding: 1rem 1.1rem 0.8rem; }
   .luz span { margin-top: 0.15rem; }
   .alfombra, .apagado { grid-template-columns: minmax(0, 1fr); }
